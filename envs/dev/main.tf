@@ -253,6 +253,20 @@ module "cloudfront" {
   }
 }
 
+module "s3" {
+  source = "../../modules/s3"
+
+  bucket_name = "${var.environment}-static-assets"
+  acl         = "private"
+  versioning_status = "Disabled"
+  sse_algorithm     = "AES256"
+
+  tags = {
+    Name        = "${var.environment}-s3"
+    Environment = var.environment
+  }
+}
+
 resource "aws_route" "private_nat" {
   route_table_id         = module.vpc.private_route_table_id
   destination_cidr_block = "0.0.0.0/0"
