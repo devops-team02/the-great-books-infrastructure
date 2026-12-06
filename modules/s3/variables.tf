@@ -28,8 +28,3 @@ variable "tags" {
   description = "A map of tags to assign to the resource"
 }
 
-variable "cloudfront_oai_iam_arn" {
-  type        = string
-  default     = null
-  description = "IAM ARN of the CloudFront Origin Access Identity allowed to read objects"
-}
