@@ -10,9 +10,9 @@ variable "acl" {
   description = "The ACL of the S3 bucket"
 }
 
-variable "versioning_status" {
-  type        = string
-  default     = "Disabled"
+variable "versioning" {
+  type        = bool
+  default     = false
   description = "The versioning status of the S3 bucket"
 }
 
@@ -22,3 +22,14 @@ variable "sse_algorithm" {
   description = "The server-side encryption algorithm for the S3 bucket"
 }
 
+variable "tags" {
+  type        = map(string)
+  default     = {}
+  description = "A map of tags to assign to the resource"
+}
+
+variable "cloudfront_oai_iam_arn" {
+  type        = string
+  default     = null
+  description = "IAM ARN of the CloudFront Origin Access Identity allowed to read objects"
+}

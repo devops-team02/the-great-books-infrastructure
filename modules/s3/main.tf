@@ -14,7 +14,7 @@ resource "aws_s3_bucket" "this" {
   acl    = var.acl
 
   versioning {
-    enabled = var.versioning_status == var.versioning
+    enabled = var.versioningte
   }
 
   server_side_encryption_configuration {

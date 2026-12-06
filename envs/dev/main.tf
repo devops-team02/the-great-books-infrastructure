@@ -172,6 +172,19 @@ module "iam_ec2" {
     "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
   ]
 
+  inline_policies = {
+    s3_avatars_put = jsonencode({
+      Version = "2012-10-17"
+      Statement = [
+        {
+          Effect   = "Allow"
+          Action   = ["s3:PutObject"]
+          Resource = "${module.s3.bucket_arn}/avatars/*"
+        }
+      ]
+    })
+  }
+
   tags = {
     Name = "${var.environment}-ec2-ssm-role"
   }
@@ -243,9 +256,27 @@ module "ec2_consul" {
 module "cloudfront" {
   source = "../../modules/cloudfront"
 
-  origin_domain_name = module.ec2_nginx.public_dns
-  origin_id          = "${var.environment}-nginx-origin"
-  comment            = "${var.environment} CloudFront HTTPS distribution"
+  origins = {
+    "${var.environment}-nginx-origin" = {
+      domain_name = module.ec2_nginx.public_dns
+      origin_type = "custom"
+    }
+    "${var.environment}-s3-origin" = {
+      domain_name = module.s3.bucket_regional_domain_name
+      origin_type = "s3"
+    }
+  }
+
+  default_origin_id = "${var.environment}-nginx-origin"
+
+  ordered_cache_behaviors = [
+    {
+      path_pattern     = "/avatars/*"
+      target_origin_id = "${var.environment}-s3-origin"
+    }
+  ]
+
+  comment = "${var.environment} CloudFront HTTPS distribution"
 
   tags = {
     Name        = "${var.environment}-cloudfront"
@@ -253,13 +284,32 @@ module "cloudfront" {
   }
 }
 
+resource "aws_s3_bucket_policy" "cloudfront_avatars" {
+  bucket = module.s3.bucket_name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "AllowCloudFrontOAIRead"
+        Effect = "Allow"
+        Principal = {
+          AWS = module.cloudfront.origin_access_identity_iam_arn
+        }
+        Action   = "s3:GetObject"
+        Resource = "${module.s3.bucket_arn}/*"
+      }
+    ]
+  })
+}
+
 module "s3" {
   source = "../../modules/s3"
 
-  bucket_name = "${var.environment}-static-assets"
-  acl         = "private"
-  versioning_status = "Disabled"
-  sse_algorithm     = "AES256"
+  bucket_name   = "${var.environment}-static-assets"
+  acl           = "private"
+  versioning    = false
+  sse_algorithm = "AES256"
 
   tags = {
     Name        = "${var.environment}-s3"

@@ -1,12 +1,23 @@
-variable "origin_domain_name" {
-  description = "DNS domain name of the origin server (e.g., EC2 public DNS)"
+variable "origins" {
+  description = "CloudFront origins keyed by their unique origin IDs"
+  type = map(object({
+    domain_name = string
+    origin_type = optional(string, "custom")
+  }))
+}
+
+variable "default_origin_id" {
+  description = "Origin ID used by the default cache behavior"
   type        = string
 }
 
-variable "origin_id" {
-  description = "Unique identifier for the CloudFront origin"
-  type        = string
-  default     = "nginx-origin"
+variable "ordered_cache_behaviors" {
+  description = "Path-based cache behaviors that route requests to non-default origins"
+  type = list(object({
+    path_pattern     = string
+    target_origin_id = string
+  }))
+  default = []
 }
 
 variable "comment" {
