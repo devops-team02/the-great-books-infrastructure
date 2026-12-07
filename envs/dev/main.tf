@@ -177,6 +177,30 @@ module "iam_ec2" {
   }
 }
 
+locals {
+  ssm_user_data = <<-EOF
+    #!/bin/bash
+    set -e
+    if ! systemctl is-active --quiet snap.amazon-ssm-agent.amazon-ssm-agent.service; then
+      snap install amazon-ssm-agent --classic || true
+      systemctl enable --now snap.amazon-ssm-agent.amazon-ssm-agent.service || true
+    fi
+  EOF
+
+  nat_ssm_user_data = <<-EOF
+    #!/bin/bash
+    set -e
+    sysctl -w net.ipv4.ip_forward=1
+    echo "net.ipv4.ip_forward=1" > /etc/sysctl.d/99-nat.conf
+    IFACE=$(ip route show default | awk '/default/ {print $5; exit}')
+    iptables -t nat -C POSTROUTING -o "$IFACE" -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -o "$IFACE" -j MASQUERADE
+    if ! systemctl is-active --quiet snap.amazon-ssm-agent.amazon-ssm-agent.service; then
+      snap install amazon-ssm-agent --classic || true
+      systemctl enable --now snap.amazon-ssm-agent.amazon-ssm-agent.service || true
+    fi
+  EOF
+}
+
 module "ec2_nginx" {
   source = "../../modules/ec2"
 
@@ -185,6 +209,7 @@ module "ec2_nginx" {
   subnet_id                   = module.vpc.public_subnet_id
   vpc_security_group_ids      = [module.sg_nginx.security_group_id]
   iam_instance_profile        = module.iam_ec2.instance_profile_name
+  user_data                   = local.nat_ssm_user_data
   associate_public_ip_address = true
   source_dest_check           = false
 
@@ -203,6 +228,7 @@ module "ec2_app" {
   subnet_id              = module.vpc.private_subnet_ids["app"]
   vpc_security_group_ids = [module.sg_app.security_group_id]
   iam_instance_profile   = module.iam_ec2.instance_profile_name
+  user_data              = local.ssm_user_data
 
   tags = {
     Name = "${var.environment}-app-${each.key}"
@@ -218,6 +244,7 @@ module "ec2_db" {
   subnet_id              = module.vpc.private_subnet_ids["db"]
   vpc_security_group_ids = [module.sg_db.security_group_id]
   iam_instance_profile   = module.iam_ec2.instance_profile_name
+  user_data              = local.ssm_user_data
 
   tags = {
     Name = "${var.environment}-db"
@@ -233,6 +260,7 @@ module "ec2_consul" {
   subnet_id              = module.vpc.private_subnet_ids["consul"]
   vpc_security_group_ids = [module.sg_consul.security_group_id]
   iam_instance_profile   = module.iam_ec2.instance_profile_name
+  user_data              = local.ssm_user_data
 
   tags = {
     Name = "${var.environment}-consul"
@@ -302,6 +330,44 @@ resource "aws_iam_role_policy" "ec2_ssm_s3" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "s3:ListBucket"
+        ]
+        Resource = aws_s3_bucket.ssm_files.arn
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "s3:GetObject",
+          "s3:PutObject",
+          "s3:DeleteObject"
+        ]
+        Resource = "${aws_s3_bucket.ssm_files.arn}/*"
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "jenkins_ssm_s3" {
+  name = "jenkins-ssm-s3-access"
+  role = "ec2-jenkins-role"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "ssm:StartSession",
+          "ssm:TerminateSession",
+          "ssm:ResumeSession",
+          "ssm:DescribeSessions",
+          "ssm:DescribeInstanceInformation"
+        ]
+        Resource = "*"
+      },
       {
         Effect = "Allow"
         Action = [
