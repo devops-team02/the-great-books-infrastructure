@@ -366,6 +366,11 @@ resource "aws_iam_role_policy" "ec2_ssm_s3" {
           "s3:DeleteObject"
         ]
         Resource = "${aws_s3_bucket.ssm_files.arn}/*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = "ec2:DescribeInstances"
+        Resource = "*"
       }
     ]
   })
