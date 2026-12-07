@@ -284,8 +284,9 @@ module "ec2_consul" {
   user_data              = local.ssm_user_data
 
   tags = {
-    Name = "${var.environment}-consul"
-    Role = "consul"
+    Name          = "${var.environment}-consul"
+    Role          = "consul"
+    ConsulJoinTag = "the-great-books-dev"
   }
 }
 
