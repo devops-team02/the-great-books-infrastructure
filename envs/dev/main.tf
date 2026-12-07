@@ -137,10 +137,31 @@ module "sg_consul" {
 
   ingress_rules = [
     {
-      description     = "Consul HTTP API and DNS from internal tiers"
+      description     = "Consul Server RPC from internal tiers"
+      from_port       = 8300
+      to_port         = 8300
+      protocol        = "tcp"
+      security_groups = [module.sg_nginx.security_group_id, module.sg_app.security_group_id, module.sg_db.security_group_id]
+    },
+    {
+      description     = "Consul HTTP API from internal tiers"
       from_port       = 8500
+      to_port         = 8500
+      protocol        = "tcp"
+      security_groups = [module.sg_nginx.security_group_id, module.sg_app.security_group_id, module.sg_db.security_group_id]
+    },
+    {
+      description     = "Consul DNS TCP from internal tiers"
+      from_port       = 8600
       to_port         = 8600
       protocol        = "tcp"
+      security_groups = [module.sg_nginx.security_group_id, module.sg_app.security_group_id, module.sg_db.security_group_id]
+    },
+    {
+      description     = "Consul DNS UDP from internal tiers"
+      from_port       = 8600
+      to_port         = 8600
+      protocol        = "udp"
       security_groups = [module.sg_nginx.security_group_id, module.sg_app.security_group_id, module.sg_db.security_group_id]
     },
     {
