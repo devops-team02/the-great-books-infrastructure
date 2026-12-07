@@ -1,7 +1,12 @@
-variable "bucket_name" {
+variable "bucket_prefix" {
   type        = string
-  default     = ""
-  description = "The name of the S3 bucket"
+  description = "The prefix used to generate a unique S3 bucket name"
+}
+
+variable "force_destroy" {
+  type        = bool
+  default     = false
+  description = "Whether to delete all objects when destroying the bucket"
 }
 
 variable "acl" {
@@ -27,4 +32,3 @@ variable "tags" {
   default     = {}
   description = "A map of tags to assign to the resource"
 }
-

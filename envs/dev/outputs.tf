@@ -30,12 +30,12 @@ output "cloudfront_domain_name" {
 
 output "ssm_files_bucket_name" {
   description = "Name of the S3 bucket for SSM file transfers"
-  value       = aws_s3_bucket.ssm_files.id
+  value       = module.ssm_files.bucket_name
 }
 
 output "ssm_files_bucket_arn" {
   description = "ARN of the S3 bucket for SSM file transfers"
-  value       = aws_s3_bucket.ssm_files.arn
+  value       = module.ssm_files.bucket_arn
 }
 
 output "https_url" {

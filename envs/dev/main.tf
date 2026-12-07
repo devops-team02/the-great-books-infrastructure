@@ -356,7 +356,7 @@ resource "aws_s3_bucket_policy" "cloudfront_avatars" {
 module "s3" {
   source = "../../modules/s3"
 
-  bucket_name   = "${var.environment}-static-assets"
+  bucket_prefix = "${var.environment}-static-assets-"
   acl           = "private"
   versioning    = false
   sse_algorithm = "AES256"
@@ -373,35 +373,56 @@ resource "aws_route" "private_nat" {
   instance_id            = module.ec2_nginx.instance_id
 }
 
-resource "aws_s3_bucket" "ssm_files" {
+moved {
+  from = aws_s3_bucket.ssm_files
+  to   = module.ssm_files.aws_s3_bucket.this
+}
+
+moved {
+  from = aws_s3_bucket_acl.ssm_files
+  to   = module.ssm_files.aws_s3_bucket_acl.this
+}
+
+moved {
+  from = aws_s3_bucket_versioning.ssm_files
+  to   = module.ssm_files.aws_s3_bucket_versioning.this
+}
+
+moved {
+  from = aws_s3_bucket_server_side_encryption_configuration.ssm_files
+  to   = module.ssm_files.aws_s3_bucket_server_side_encryption_configuration.this
+}
+
+module "ssm_files" {
+  source = "../../modules/s3"
+
   bucket_prefix = "${var.environment}-ssm-files-"
-  acl           = "private"
   force_destroy = true
+  acl           = "private"
+  versioning    = false
+  sse_algorithm = "AES256"
 
-  server_side_encryption_configuration {
-    rule {
-      apply_server_side_encryption_by_default {
-        sse_algorithm = "AES256"
-      }
-    }
+  tags = {
+    Name        = "${var.environment}-ssm-files"
+    Environment = var.environment
   }
+}
 
-  lifecycle_rule {
-    id      = "expire-ssm-transfer-files"
-    enabled = true
+resource "aws_s3_bucket_lifecycle_configuration" "ssm_files" {
+  bucket = module.ssm_files.bucket_name
+
+  rule {
+    id     = "expire-ssm-transfer-files"
+    status = "Enabled"
 
     expiration {
       days = 7
     }
   }
-
-  tags = {
-    Name = "${var.environment}-ssm-files"
-  }
 }
 
 resource "aws_s3_bucket_public_access_block" "ssm_files" {
-  bucket = aws_s3_bucket.ssm_files.id
+  bucket = module.ssm_files.bucket_name
 
   block_public_acls       = true
   block_public_policy     = true
@@ -421,7 +442,7 @@ resource "aws_iam_role_policy" "ec2_ssm_s3" {
         Action = [
           "s3:ListBucket"
         ]
-        Resource = aws_s3_bucket.ssm_files.arn
+        Resource = module.ssm_files.bucket_arn
       },
       {
         Effect = "Allow"
@@ -430,7 +451,7 @@ resource "aws_iam_role_policy" "ec2_ssm_s3" {
           "s3:PutObject",
           "s3:DeleteObject"
         ]
-        Resource = "${aws_s3_bucket.ssm_files.arn}/*"
+        Resource = "${module.ssm_files.bucket_arn}/*"
       },
       {
         Effect   = "Allow"
@@ -464,7 +485,7 @@ resource "aws_iam_role_policy" "jenkins_ssm_s3" {
         Action = [
           "s3:ListBucket"
         ]
-        Resource = aws_s3_bucket.ssm_files.arn
+        Resource = module.ssm_files.bucket_arn
       },
       {
         Effect = "Allow"
@@ -473,7 +494,7 @@ resource "aws_iam_role_policy" "jenkins_ssm_s3" {
           "s3:PutObject",
           "s3:DeleteObject"
         ]
-        Resource = "${aws_s3_bucket.ssm_files.arn}/*"
+        Resource = "${module.ssm_files.bucket_arn}/*"
       }
     ]
   })
