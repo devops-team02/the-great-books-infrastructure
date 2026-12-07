@@ -357,7 +357,6 @@ module "s3" {
   source = "../../modules/s3"
 
   bucket_prefix = "${var.environment}-static-assets-"
-  acl           = "private"
   versioning    = false
   sse_algorithm = "AES256"
 
@@ -379,11 +378,6 @@ moved {
 }
 
 moved {
-  from = aws_s3_bucket_acl.ssm_files
-  to   = module.ssm_files.aws_s3_bucket_acl.this
-}
-
-moved {
   from = aws_s3_bucket_versioning.ssm_files
   to   = module.ssm_files.aws_s3_bucket_versioning.this
 }
@@ -398,7 +392,6 @@ module "ssm_files" {
 
   bucket_prefix = "${var.environment}-ssm-files-"
   force_destroy = true
-  acl           = "private"
   versioning    = false
   sse_algorithm = "AES256"
 

@@ -9,12 +9,6 @@ variable "force_destroy" {
   description = "Whether to delete all objects when destroying the bucket"
 }
 
-variable "acl" {
-  type        = string
-  default     = "private"
-  description = "The ACL of the S3 bucket"
-}
-
 variable "versioning" {
   type        = bool
   default     = false
