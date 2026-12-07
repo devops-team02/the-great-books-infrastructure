@@ -1,18 +1,10 @@
-- name: Enable IPv4 forwarding
-  ansible.posix.sysctl:
-    name: net.ipv4.ip_forward
-    value: "1"
+- name: Install Nginx and core packages
+  ansible.builtin.apt:
+    name:
+      - nginx
+      - curl
+      - iptables
+      - iptables-persistent
     state: present
-    reload: true
-
-- name: Configure iptables NAT masquerade
-  ansible.builtin.iptables:
-    table: nat
-    chain: POSTROUTING
-    source: 10.0.0.0/16
-    out_interface: "{{ ansible_default_ipv4.interface }}"
-    jump: MASQUERADE
-
-- name: Persist iptables rules
-  ansible.builtin.command:
-    cmd: netfilter-persistent save
+    update_cache: true
+    cache_valid_time: 3600

@@ -13,6 +13,3 @@
 
     - role: postgres
       tags: ["postgres"]
-
-    - role: consul
-      tags: ["consul"]
