@@ -94,8 +94,8 @@ module "sg_app" {
   ingress_rules = [
     {
       description     = "App traffic from Nginx proxy"
-      from_port       = 8080
-      to_port         = 8080
+      from_port       = 80
+      to_port         = 80
       protocol        = "tcp"
       security_groups = [module.sg_nginx.security_group_id]
     }
@@ -137,10 +137,31 @@ module "sg_consul" {
 
   ingress_rules = [
     {
-      description     = "Consul HTTP API and DNS from internal tiers"
+      description     = "Consul Server RPC from internal tiers"
+      from_port       = 8300
+      to_port         = 8300
+      protocol        = "tcp"
+      security_groups = [module.sg_nginx.security_group_id, module.sg_app.security_group_id, module.sg_db.security_group_id]
+    },
+    {
+      description     = "Consul HTTP API from internal tiers"
       from_port       = 8500
+      to_port         = 8500
+      protocol        = "tcp"
+      security_groups = [module.sg_nginx.security_group_id, module.sg_app.security_group_id, module.sg_db.security_group_id]
+    },
+    {
+      description     = "Consul DNS TCP from internal tiers"
+      from_port       = 8600
       to_port         = 8600
       protocol        = "tcp"
+      security_groups = [module.sg_nginx.security_group_id, module.sg_app.security_group_id, module.sg_db.security_group_id]
+    },
+    {
+      description     = "Consul DNS UDP from internal tiers"
+      from_port       = 8600
+      to_port         = 8600
+      protocol        = "udp"
       security_groups = [module.sg_nginx.security_group_id, module.sg_app.security_group_id, module.sg_db.security_group_id]
     },
     {
@@ -177,6 +198,30 @@ module "iam_ec2" {
   }
 }
 
+locals {
+  ssm_user_data = <<-EOF
+    #!/bin/bash
+    set -e
+    if ! systemctl is-active --quiet snap.amazon-ssm-agent.amazon-ssm-agent.service; then
+      snap install amazon-ssm-agent --classic || true
+      systemctl enable --now snap.amazon-ssm-agent.amazon-ssm-agent.service || true
+    fi
+  EOF
+
+  nat_ssm_user_data = <<-EOF
+    #!/bin/bash
+    set -e
+    sysctl -w net.ipv4.ip_forward=1
+    echo "net.ipv4.ip_forward=1" > /etc/sysctl.d/99-nat.conf
+    IFACE=$(ip route show default | awk '/default/ {print $5; exit}')
+    iptables -t nat -C POSTROUTING -o "$IFACE" -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -o "$IFACE" -j MASQUERADE
+    if ! systemctl is-active --quiet snap.amazon-ssm-agent.amazon-ssm-agent.service; then
+      snap install amazon-ssm-agent --classic || true
+      systemctl enable --now snap.amazon-ssm-agent.amazon-ssm-agent.service || true
+    fi
+  EOF
+}
+
 module "ec2_nginx" {
   source = "../../modules/ec2"
 
@@ -185,6 +230,7 @@ module "ec2_nginx" {
   subnet_id                   = module.vpc.public_subnet_id
   vpc_security_group_ids      = [module.sg_nginx.security_group_id]
   iam_instance_profile        = module.iam_ec2.instance_profile_name
+  user_data                   = local.nat_ssm_user_data
   associate_public_ip_address = true
   source_dest_check           = false
 
@@ -203,6 +249,7 @@ module "ec2_app" {
   subnet_id              = module.vpc.private_subnet_ids["app"]
   vpc_security_group_ids = [module.sg_app.security_group_id]
   iam_instance_profile   = module.iam_ec2.instance_profile_name
+  user_data              = local.ssm_user_data
 
   tags = {
     Name = "${var.environment}-app-${each.key}"
@@ -218,6 +265,7 @@ module "ec2_db" {
   subnet_id              = module.vpc.private_subnet_ids["db"]
   vpc_security_group_ids = [module.sg_db.security_group_id]
   iam_instance_profile   = module.iam_ec2.instance_profile_name
+  user_data              = local.ssm_user_data
 
   tags = {
     Name = "${var.environment}-db"
@@ -233,10 +281,12 @@ module "ec2_consul" {
   subnet_id              = module.vpc.private_subnet_ids["consul"]
   vpc_security_group_ids = [module.sg_consul.security_group_id]
   iam_instance_profile   = module.iam_ec2.instance_profile_name
+  user_data              = local.ssm_user_data
 
   tags = {
-    Name = "${var.environment}-consul"
-    Role = "consul"
+    Name          = "${var.environment}-consul"
+    Role          = "consul"
+    ConsulJoinTag = "the-great-books-dev"
   }
 }
 
@@ -257,4 +307,110 @@ resource "aws_route" "private_nat" {
   route_table_id         = module.vpc.private_route_table_id
   destination_cidr_block = "0.0.0.0/0"
   instance_id            = module.ec2_nginx.instance_id
+}
+
+resource "aws_s3_bucket" "ssm_files" {
+  bucket_prefix = "${var.environment}-ssm-files-"
+  acl           = "private"
+  force_destroy = true
+
+  server_side_encryption_configuration {
+    rule {
+      apply_server_side_encryption_by_default {
+        sse_algorithm = "AES256"
+      }
+    }
+  }
+
+  lifecycle_rule {
+    id      = "expire-ssm-transfer-files"
+    enabled = true
+
+    expiration {
+      days = 7
+    }
+  }
+
+  tags = {
+    Name = "${var.environment}-ssm-files"
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "ssm_files" {
+  bucket = aws_s3_bucket.ssm_files.id
+
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_iam_role_policy" "ec2_ssm_s3" {
+  name = "${var.environment}-ec2-ssm-s3-access"
+  role = module.iam_ec2.role_name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "s3:ListBucket"
+        ]
+        Resource = aws_s3_bucket.ssm_files.arn
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "s3:GetObject",
+          "s3:PutObject",
+          "s3:DeleteObject"
+        ]
+        Resource = "${aws_s3_bucket.ssm_files.arn}/*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = "ec2:DescribeInstances"
+        Resource = "*"
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "jenkins_ssm_s3" {
+  name = "jenkins-ssm-s3-access"
+  role = "ec2-jenkins-role"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "ssm:StartSession",
+          "ssm:TerminateSession",
+          "ssm:ResumeSession",
+          "ssm:DescribeSessions",
+          "ssm:DescribeInstanceInformation"
+        ]
+        Resource = "*"
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "s3:ListBucket"
+        ]
+        Resource = aws_s3_bucket.ssm_files.arn
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "s3:GetObject",
+          "s3:PutObject",
+          "s3:DeleteObject"
+        ]
+        Resource = "${aws_s3_bucket.ssm_files.arn}/*"
+      }
+    ]
+  })
 }
