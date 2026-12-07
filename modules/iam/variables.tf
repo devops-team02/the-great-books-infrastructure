@@ -9,6 +9,12 @@ variable "policy_arns" {
   default     = []
 }
 
+variable "inline_policies" {
+  description = "Map of inline IAM policy names to JSON policy documents"
+  type        = map(string)
+  default     = {}
+}
+
 variable "tags" {
   description = "Map of tags to assign to the IAM role"
   type        = map(string)
