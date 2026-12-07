@@ -28,6 +28,16 @@ output "cloudfront_domain_name" {
   value       = module.cloudfront.domain_name
 }
 
+output "ssm_files_bucket_name" {
+  description = "Name of the S3 bucket for SSM file transfers"
+  value       = aws_s3_bucket.ssm_files.id
+}
+
+output "ssm_files_bucket_arn" {
+  description = "ARN of the S3 bucket for SSM file transfers"
+  value       = aws_s3_bucket.ssm_files.arn
+}
+
 output "https_url" {
   description = "HTTPS endpoint URL for the application via CloudFront"
   value       = "https://${module.cloudfront.domain_name}"

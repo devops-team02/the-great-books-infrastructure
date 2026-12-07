@@ -258,3 +258,66 @@ resource "aws_route" "private_nat" {
   destination_cidr_block = "0.0.0.0/0"
   instance_id            = module.ec2_nginx.instance_id
 }
+
+resource "aws_s3_bucket" "ssm_files" {
+  bucket_prefix = "${var.environment}-ssm-files-"
+  acl           = "private"
+  force_destroy = true
+
+  server_side_encryption_configuration {
+    rule {
+      apply_server_side_encryption_by_default {
+        sse_algorithm = "AES256"
+      }
+    }
+  }
+
+  lifecycle_rule {
+    id      = "expire-ssm-transfer-files"
+    enabled = true
+
+    expiration {
+      days = 7
+    }
+  }
+
+  tags = {
+    Name = "${var.environment}-ssm-files"
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "ssm_files" {
+  bucket = aws_s3_bucket.ssm_files.id
+
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_iam_role_policy" "ec2_ssm_s3" {
+  name = "${var.environment}-ec2-ssm-s3-access"
+  role = module.iam_ec2.role_name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "s3:ListBucket"
+        ]
+        Resource = aws_s3_bucket.ssm_files.arn
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "s3:GetObject",
+          "s3:PutObject",
+          "s3:DeleteObject"
+        ]
+        Resource = "${aws_s3_bucket.ssm_files.arn}/*"
+      }
+    ]
+  })
+}
