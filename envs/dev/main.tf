@@ -94,8 +94,8 @@ module "sg_app" {
   ingress_rules = [
     {
       description     = "App traffic from Nginx proxy"
-      from_port       = 8080
-      to_port         = 8080
+      from_port       = 80
+      to_port         = 80
       protocol        = "tcp"
       security_groups = [module.sg_nginx.security_group_id]
     }
