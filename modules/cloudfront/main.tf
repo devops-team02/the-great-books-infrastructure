@@ -4,7 +4,7 @@ terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 3.0"
+      version = "~> 4.0"
     }
   }
 }
@@ -13,11 +13,15 @@ locals {
   has_s3_origin = anytrue([for o in var.origins : o.origin_type == "s3"])
 }
 
-resource "aws_cloudfront_origin_access_identity" "this" {
-  count   = local.has_s3_origin ? 1 : 0
-  comment = "OAI for ${var.comment}"
-}
+resource "aws_cloudfront_origin_access_control" "this" {
+  count                             = local.has_s3_origin ? 1 : 0
 
+  name                              = "${var.comment}-oac"
+  description                       = "OAC for S3 static assets"
+  origin_access_control_origin_type = "s3"
+  signing_behavior                  = "always"
+  signing_protocol                  = "sigv4"
+}
 resource "aws_cloudfront_distribution" "this" {
   enabled         = true
   is_ipv6_enabled = true
@@ -26,13 +30,14 @@ resource "aws_cloudfront_distribution" "this" {
   dynamic "origin" {
     for_each = var.origins
     content {
-      domain_name = origin.value.domain_name
-      origin_id   = origin.key
+      domain_name              = origin.value.domain_name
+      origin_id                = origin.key
+      origin_access_control_id = origin.value.origin_type == "s3" ? aws_cloudfront_origin_access_control.this[0].id : null
 
       dynamic "s3_origin_config" {
         for_each = origin.value.origin_type == "s3" ? [1] : []
         content {
-          origin_access_identity = aws_cloudfront_origin_access_identity.this[0].cloudfront_access_identity_path
+          origin_access_identity = ""
         }
       }
 
