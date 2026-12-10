@@ -8,7 +8,6 @@ output "domain_name" {
   value       = aws_cloudfront_distribution.this.domain_name
 }
 
-output "origin_access_identity_iam_arn" {
-  description = "IAM ARN of the CloudFront Origin Access Identity (if created)"
-  value       = try(aws_cloudfront_origin_access_identity.this[0].iam_arn, null)
+output "distribution_arn" {
+  value = aws_cloudfront_distribution.this.arn
 }
