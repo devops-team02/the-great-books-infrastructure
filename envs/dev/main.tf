@@ -98,6 +98,20 @@ module "sg_app" {
       to_port         = 80
       protocol        = "tcp"
       security_groups = [module.sg_nginx.security_group_id]
+    },
+    {
+      description = "Consul LAN Gossip TCP"
+      from_port   = 8301
+      to_port     = 8301
+      protocol    = "tcp"
+      cidr_blocks = [var.vpc_cidr]
+    },
+    {
+      description = "Consul LAN Gossip UDP"
+      from_port   = 8301
+      to_port     = 8301
+      protocol    = "udp"
+      cidr_blocks = [var.vpc_cidr]
     }
   ]
 
@@ -120,6 +134,20 @@ module "sg_db" {
       to_port         = 5432
       protocol        = "tcp"
       security_groups = [module.sg_app.security_group_id]
+    },
+    {
+      description = "Consul LAN Gossip TCP"
+      from_port   = 8301
+      to_port     = 8301
+      protocol    = "tcp"
+      cidr_blocks = [var.vpc_cidr]
+    },
+    {
+      description = "Consul LAN Gossip UDP"
+      from_port   = 8301
+      to_port     = 8301
+      protocol    = "udp"
+      cidr_blocks = [var.vpc_cidr]
     }
   ]
 
@@ -144,13 +172,6 @@ module "sg_consul" {
       security_groups = [module.sg_nginx.security_group_id, module.sg_app.security_group_id, module.sg_db.security_group_id]
     },
     {
-      description     = "Consul HTTP API from internal tiers"
-      from_port       = 8500
-      to_port         = 8500
-      protocol        = "tcp"
-      security_groups = [module.sg_nginx.security_group_id, module.sg_app.security_group_id, module.sg_db.security_group_id]
-    },
-    {
       description     = "Consul DNS TCP from internal tiers"
       from_port       = 8600
       to_port         = 8600
@@ -165,18 +186,18 @@ module "sg_consul" {
       security_groups = [module.sg_nginx.security_group_id, module.sg_app.security_group_id, module.sg_db.security_group_id]
     },
     {
-      description     = "Consul Serf LAN TCP from internal tiers"
+      description     = "Consul Serf LAN TCP from VPC"
       from_port       = 8301
       to_port         = 8301
       protocol        = "tcp"
-      security_groups = [module.sg_nginx.security_group_id, module.sg_app.security_group_id, module.sg_db.security_group_id]
+      cidr_blocks     = [var.vpc_cidr]
     },
     {
-      description     = "Consul Serf LAN UDP from internal tiers"
+      description     = "Consul Serf LAN UDP from VPC"
       from_port       = 8301
       to_port         = 8301
       protocol        = "udp"
-      security_groups = [module.sg_nginx.security_group_id, module.sg_app.security_group_id, module.sg_db.security_group_id]
+      cidr_blocks     = [var.vpc_cidr]
     }
   ]
 
