@@ -21,7 +21,8 @@ resource "aws_instance" "this" {
   source_dest_check           = var.source_dest_check
 
   root_block_device {
-    encrypted = true
+    encrypted   = true
+    volume_size = var.root_volume_size
   }
 
   tags = merge({ ManagedBy = "Terraform" }, var.tags)

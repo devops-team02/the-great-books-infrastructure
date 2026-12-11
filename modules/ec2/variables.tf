@@ -9,6 +9,12 @@ variable "instance_type" {
   default     = "t3.micro"
 }
 
+variable "root_volume_size" {
+  description = "Size of the EC2 root EBS volume in GB"
+  type        = number
+  default     = 15
+}
+
 variable "subnet_id" {
   description = "Subnet ID where the EC2 instance will be launched"
   type        = string
