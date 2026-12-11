@@ -34,3 +34,14 @@ variable "instance_type" {
   description = "EC2 instance type"
   type        = string
 }
+
+variable "domain_name" {
+  description = "Custom domain name for the application"
+  type        = string
+}
+
+variable "origin_protocol_policy" {
+  description = "Protocol policy between CloudFront and Nginx (http-only or https-only)"
+  type        = string
+  default     = "http-only"
+}
