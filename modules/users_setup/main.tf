@@ -59,9 +59,14 @@ resource "aws_iam_group_policy" "developers_inline" {
         Resource = "*"
       },
       {
-          Effect   = "Allow"
-          Action   = ["cloudfront:*"]
-          Resource = "*"
+        Effect   = "Allow"
+        Action   = ["cloudfront:*"]
+        Resource = "*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["route53:*", "acm:*"]
+        Resource = "*"
       }
     ]
   })
