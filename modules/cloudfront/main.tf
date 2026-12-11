@@ -14,7 +14,7 @@ locals {
 }
 
 resource "aws_cloudfront_origin_access_control" "this" {
-  count                             = local.has_s3_origin ? 1 : 0
+  count = local.has_s3_origin ? 1 : 0
 
   name                              = "${var.comment}-oac"
   description                       = "OAC for S3 static assets"
@@ -22,10 +22,12 @@ resource "aws_cloudfront_origin_access_control" "this" {
   signing_behavior                  = "always"
   signing_protocol                  = "sigv4"
 }
+
 resource "aws_cloudfront_distribution" "this" {
   enabled         = true
   is_ipv6_enabled = true
   comment         = var.comment
+  aliases         = var.aliases
 
   dynamic "origin" {
     for_each = var.origins
@@ -46,7 +48,7 @@ resource "aws_cloudfront_distribution" "this" {
         content {
           http_port              = 80
           https_port             = 443
-          origin_protocol_policy = "http-only"
+          origin_protocol_policy = var.origin_protocol_policy
           origin_ssl_protocols   = ["TLSv1.2"]
         }
       }
@@ -104,7 +106,10 @@ resource "aws_cloudfront_distribution" "this" {
   }
 
   viewer_certificate {
-    cloudfront_default_certificate = true
+    cloudfront_default_certificate = var.acm_certificate_arn == null
+    acm_certificate_arn            = var.acm_certificate_arn
+    ssl_support_method             = var.acm_certificate_arn != null ? "sni-only" : null
+    minimum_protocol_version       = var.acm_certificate_arn != null ? "TLSv1.2_2021" : "TLSv1"
   }
 
   tags = merge({ ManagedBy = "Terraform" }, var.tags)

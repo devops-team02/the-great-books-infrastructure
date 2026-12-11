@@ -38,7 +38,12 @@ output "ssm_files_bucket_arn" {
   value       = module.ssm_files.bucket_arn
 }
 
+output "route53_name_servers" {
+  description = "NS servers to configure in Namecheap"
+  value       = aws_route53_zone.main.name_servers
+}
+
 output "https_url" {
   description = "HTTPS endpoint URL for the application via CloudFront"
-  value       = "https://${module.cloudfront.domain_name}"
+  value       = "https://${var.domain_name}"
 }

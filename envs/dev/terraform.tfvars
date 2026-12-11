@@ -9,3 +9,5 @@ private_subnet_cidrs = {
   consul = "10.0.3.0/24"
 }
 instance_type = "t3.micro"
+domain_name            = "the-great-books.me"
+origin_protocol_policy = "http-only"

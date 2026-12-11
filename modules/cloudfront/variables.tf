@@ -31,3 +31,21 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "aliases" {
+  description = "Custom domain names (CNAMEs) for the CloudFront distribution"
+  type        = list(string)
+  default     = []
+}
+
+variable "acm_certificate_arn" {
+  description = "ARN of the ACM certificate in us-east-1 (null uses default CloudFront cert)"
+  type        = string
+  default     = null
+}
+
+variable "origin_protocol_policy" {
+  description = "Protocol policy for custom origins (http-only or https-only)"
+  type        = string
+  default     = "http-only"
+}
