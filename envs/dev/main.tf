@@ -20,18 +20,83 @@ provider "aws" {
   }
 }
 
-data "aws_ami" "ubuntu" {
+data "aws_ami" "base" {
   most_recent = true
-  owners      = ["099720109477"]
+  owners      = ["self"]
 
   filter {
     name   = "name"
-    values = ["ubuntu/images/hvm-ssd/ubuntu-jammy-22.04-amd64-server-*"]
+    values = ["golden-base-*"]
   }
 
   filter {
-    name   = "virtualization-type"
-    values = ["hvm"]
+    name   = "tag:Role"
+    values = ["base"]
+  }
+
+  filter {
+    name   = "state"
+    values = ["available"]
+  }
+}
+
+data "aws_ami" "lb" {
+  most_recent = true
+  owners      = ["self"]
+
+  filter {
+    name   = "name"
+    values = ["golden-lb-*"]
+  }
+
+  filter {
+    name   = "tag:Role"
+    values = ["lb"]
+  }
+
+  filter {
+    name   = "state"
+    values = ["available"]
+  }
+}
+
+data "aws_ami" "app" {
+  most_recent = true
+  owners      = ["self"]
+
+  filter {
+    name   = "name"
+    values = ["golden-app-*"]
+  }
+
+  filter {
+    name   = "tag:Role"
+    values = ["app"]
+  }
+
+  filter {
+    name   = "state"
+    values = ["available"]
+  }
+}
+
+data "aws_ami" "postgres" {
+  most_recent = true
+  owners      = ["self"]
+
+  filter {
+    name   = "name"
+    values = ["golden-postgres-*"]
+  }
+
+  filter {
+    name   = "tag:Role"
+    values = ["postgres"]
+  }
+
+  filter {
+    name   = "state"
+    values = ["available"]
   }
 }
 
@@ -186,18 +251,18 @@ module "sg_consul" {
       security_groups = [module.sg_nginx.security_group_id, module.sg_app.security_group_id, module.sg_db.security_group_id]
     },
     {
-      description     = "Consul Serf LAN TCP from VPC"
-      from_port       = 8301
-      to_port         = 8301
-      protocol        = "tcp"
-      cidr_blocks     = [var.vpc_cidr]
+      description = "Consul Serf LAN TCP from VPC"
+      from_port   = 8301
+      to_port     = 8301
+      protocol    = "tcp"
+      cidr_blocks = [var.vpc_cidr]
     },
     {
-      description     = "Consul Serf LAN UDP from VPC"
-      from_port       = 8301
-      to_port         = 8301
-      protocol        = "udp"
-      cidr_blocks     = [var.vpc_cidr]
+      description = "Consul Serf LAN UDP from VPC"
+      from_port   = 8301
+      to_port     = 8301
+      protocol    = "udp"
+      cidr_blocks = [var.vpc_cidr]
     }
   ]
 
@@ -259,7 +324,7 @@ locals {
 module "ec2_nginx" {
   source = "../../modules/ec2"
 
-  ami_id                      = data.aws_ami.ubuntu.id
+  ami_id                      = data.aws_ami.lb.id
   instance_type               = var.instance_type
   subnet_id                   = module.vpc.public_subnet_id
   vpc_security_group_ids      = [module.sg_nginx.security_group_id]
@@ -278,7 +343,7 @@ module "ec2_app" {
   for_each = toset(["1", "2"])
   source   = "../../modules/ec2"
 
-  ami_id                 = data.aws_ami.ubuntu.id
+  ami_id                 = data.aws_ami.app.id
   instance_type          = var.instance_type
   subnet_id              = module.vpc.private_subnet_ids["app"]
   vpc_security_group_ids = [module.sg_app.security_group_id]
@@ -294,7 +359,7 @@ module "ec2_app" {
 module "ec2_db" {
   source = "../../modules/ec2"
 
-  ami_id                 = data.aws_ami.ubuntu.id
+  ami_id                 = data.aws_ami.postgres.id
   instance_type          = var.instance_type
   subnet_id              = module.vpc.private_subnet_ids["db"]
   vpc_security_group_ids = [module.sg_db.security_group_id]
@@ -310,7 +375,7 @@ module "ec2_db" {
 module "ec2_consul" {
   source = "../../modules/ec2"
 
-  ami_id                 = data.aws_ami.ubuntu.id
+  ami_id                 = data.aws_ami.base.id
   instance_type          = var.instance_type
   subnet_id              = module.vpc.private_subnet_ids["consul"]
   vpc_security_group_ids = [module.sg_consul.security_group_id]
