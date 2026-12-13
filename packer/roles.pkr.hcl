@@ -28,7 +28,11 @@ build {
   sources = ["source.amazon-ebs.child"]
 
   provisioner "shell" {
-    inline = ["cloud-init status --wait"]
+    inline = [
+      "cloud-init status --wait",
+      "sudo apt-get update",
+      "sudo apt-get install -y --no-install-recommends ansible-core"
+      ]
   }
 
   provisioner "ansible-local" {
@@ -38,6 +42,10 @@ build {
   }
 
   provisioner "shell" {
-    inline = ["sudo apt-get clean", "rm -f ~/.ssh/authorized_keys"]
+    inline = [
+      "sudo apt-get purge -y --auto-remove ansible-core",
+      "sudo apt-get clean",
+      "rm -f ~/.ssh/authorized_keys"
+      ]
   }
 }
